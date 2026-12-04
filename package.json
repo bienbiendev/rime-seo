@@ -63,6 +63,8 @@
     "svelte": "^5.0.0"
   },
   "devDependencies": {
+    "@changesets/changelog-github": "^2.0.1",
+    "@changesets/cli": "^3.1.0",
     "@eslint/js": "^10.0.1",
     "@libsql/client": "^0.18.0",
     "@lucide/svelte": "^1.85.0",
