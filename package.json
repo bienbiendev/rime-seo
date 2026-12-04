@@ -1,0 +1,92 @@
+{
+  "name": "@rimecms/seo",
+  "version": "0.0.1",
+  "description": "SEO for rime: per-document SEO fields with a search result preview, a settings area, sitemap.xml, robots.txt and the front's <head>.",
+  "license": "MIT",
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "rime",
+    "rimecms",
+    "rime-plugin",
+    "svelte",
+    "sveltekit",
+    "seo",
+    "sitemap"
+  ],
+  "imports": {
+    "#lib": "./src/lib/index.js",
+    "#lib/*": "./src/lib/*"
+  },
+  "scripts": {
+    "dev": "vite dev",
+    "build": "rime package",
+    "prepack": "rime package",
+    "preview": "vite preview",
+    "prepare": "svelte-kit sync || echo ''",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
+    "lint": "prettier --check . && eslint .",
+    "format": "prettier --write .",
+    "test:unit": "vitest",
+    "test:e2e": "playwright test",
+    "test": "vitest run && playwright test"
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*",
+    "!dist/**/*.spec.*"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "svelte": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "svelte": "./dist/index.js"
+    },
+    "./*": "./dist/*.js",
+    "./seo/module": {
+      "types": "./dist/seo/module.server.d.ts",
+      "browser": "./dist/seo/module.js",
+      "default": "./dist/seo/module.server.js"
+    }
+  },
+  "peerDependencies": {
+    "@lucide/svelte": "^1.0.0",
+    "@sveltejs/kit": "^3.0.0",
+    "rimecms": "^1.6.4",
+    "svelte": "^5.0.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@libsql/client": "^0.18.0",
+    "@lucide/svelte": "^1.85.0",
+    "@playwright/test": "^1.65.1",
+    "@sveltejs/adapter-node": "^6.0.6",
+    "@sveltejs/kit": "^3.2.0",
+    "@sveltejs/package": "^3.0.3",
+    "@sveltejs/vite-plugin-svelte": "^7.3.1",
+    "@types/node": "^24",
+    "drizzle-kit": "1.0.0-rc.4",
+    "drizzle-orm": "1.0.0-rc.4",
+    "eslint": "^10.15.0",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-svelte": "^3.24.1",
+    "globals": "^17.14.0",
+    "prettier": "^3.10.1",
+    "prettier-plugin-svelte": "^4.1.1",
+    "rimecms": "^1.6.4",
+    "sharp": "^0.35.6",
+    "svelte": "^5.57.3",
+    "svelte-check": "^4.7.8",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.72.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.0"
+  }
+}

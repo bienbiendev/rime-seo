@@ -1,0 +1,44 @@
+node_modules
+
+# Output
+.output
+.vercel
+.netlify
+.wrangler
+.cloudflare
+/.svelte-kit
+/build
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env
+.env
+.env.*
+!.env.example
+!.env.test
+
+# Vite
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
+# Playwright
+test-results
+
+# rime
+.cache
+/logs
+/storage
++rime.generated
+src/app.generated.d.ts
+src/rime.generated.d.ts
+src/rime.modules.generated.d.ts
+src/routes/(rime)
+
+# package
+/dist
+*.tgz
+
+# e2e: the staff session and the seeded ids global-setup writes
+/e2e/.state
+/playwright-report
