@@ -1,6 +1,6 @@
 {
   "name": "@rimecms/seo",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "SEO for rime: per-document SEO fields with a search result preview, a settings area, sitemap.xml, robots.txt and the front's <head>.",
   "license": "MIT",
   "type": "module",
@@ -59,7 +59,7 @@
   "peerDependencies": {
     "@lucide/svelte": "^1.0.0",
     "@sveltejs/kit": "^3.0.0",
-    "rimecms": "^1.6.4",
+    "rimecms": "^1.8.0",
     "svelte": "^5.0.0"
   },
   "devDependencies": {
@@ -80,7 +80,7 @@
     "globals": "^17.14.0",
     "prettier": "^3.10.1",
     "prettier-plugin-svelte": "^4.1.1",
-    "rimecms": "^1.6.4",
+    "rimecms": "^1.8.0",
     "sharp": "^0.35.6",
     "svelte": "^5.57.3",
     "svelte-check": "^4.7.8",

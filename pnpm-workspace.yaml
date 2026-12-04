@@ -7,3 +7,4 @@ strictDepBuilds: false
 minimumReleaseAgeExclude:
   - '@babel/helper-string-parser@7.29.17'
   - '@babel/helper-validator-identifier@7.29.17'
+  - rimecms

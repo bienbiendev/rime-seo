@@ -25,25 +25,27 @@ test.describe('/sitemap.xml', () => {
     expect(xml).toContain('xmlns:xhtml="http://www.w3.org/1999/xhtml"');
   });
 
-  test('lists the published documents of both collections, in every language', async ({
+  test('lists the published documents of both collections, in the languages they are written in', async ({
     request
   }) => {
     const { pages, posts } = seeded();
-    const locs = urlsOf(await (await request.get('/sitemap.xml')).text()).map((url) => url.loc);
+    const urls = urlsOf(await (await request.get('/sitemap.xml')).text());
+    const locs = urls.map((url) => url.loc);
 
     expect(locs).toEqual(
-      expect.arrayContaining([
-        pages.about.fr,
-        pages.about.en,
-        pages.shared.fr,
-        posts.first.fr,
-        // Written in French only, yet listed in English: rime gives every document an address
-        // in every language, written or not. A known limit of rime, expected as it is today.
-        posts.first.en
-      ])
+      expect.arrayContaining([pages.about.fr, pages.about.en, pages.shared.fr, posts.first.fr])
     );
     // One <url> per document and language
     expect(new Set(locs).size).toBe(locs.length);
+
+    // Written in French only: the English address rime gives the post is not listed, and its
+    // French one names no other language
+    expect(locs).not.toContain(posts.first.en);
+    expect(urls.find((url) => url.loc === posts.first.fr)?.alternates).toEqual({});
+    // In English, only the page written in English
+    expect(locs.filter((loc) => new URL(loc!).pathname.startsWith('/en/'))).toEqual([
+      pages.about.en
+    ]);
   });
 
   test('leaves out a draft and a noindex document', async ({ request }) => {

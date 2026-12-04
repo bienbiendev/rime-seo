@@ -33,7 +33,17 @@ export type SeoPlugin = Plugin & { name: 'seo'; actions: SeoActions };
  * What the sitemap reads of a document, whichever collection it is in. Written out because the
  * documents' own types come from the host's collections, which the plugin cannot know.
  */
-type Listed = { id: string; url?: string | null; updatedAt?: Date | string; seo?: SeoFields };
+type Listed = {
+  id: string;
+  url?: string | null;
+  updatedAt?: Date | string;
+  seo?: SeoFields;
+  _translations?: string[];
+};
+
+/** The languages rime says a document is written in. None on a config without localization. */
+const writtenIn = (doc: { _translations?: unknown } | undefined) =>
+  Array.isArray(doc?._translations) ? (doc._translations as string[]) : undefined;
 
 export const seo = definePlugin((options: SeoOptions): SeoPlugin => {
   const media = options.media ?? MEDIA_DEFAULT;
@@ -56,8 +66,8 @@ export const seo = definePlugin((options: SeoOptions): SeoPlugin => {
 
   /**
    * The published documents of the tracked collections, `noindex` ones left out. One `<url>` per
-   * document and per language, each naming the document in every language, its own included, as
-   * its alternates.
+   * document and per language it is written in, each naming the document in every one of them,
+   * its own included, as its alternates.
    */
   const getSitemap = async (event: RequestEvent) => {
     const { rime } = event.locals;
@@ -69,12 +79,16 @@ export const seo = definePlugin((options: SeoOptions): SeoPlugin => {
     for (const slug of tracked) {
       for (const locale of locales) {
         // Without `latest`, the published version only: a draft stays out
-        const docs = (await rime
-          .collection(slug as CollectionSlug)
-          .find({ locale, select: ['url', 'updatedAt', 'seo.noindex'] })) as Listed[];
+        const docs = (await rime.collection(slug as CollectionSlug).find({
+          locale,
+          select: ['url', 'updatedAt', 'seo.noindex', '_translations']
+        })) as Listed[];
 
         for (const doc of docs) {
           if (!doc.url || doc.seo?.noindex) continue;
+          // rime gives a document an address in every language: one it was never written in stays out
+          const written = writtenIn(doc);
+          if (locale && written && !written.includes(locale)) continue;
           const key = `${slug}:${doc.id}`;
           const addresses = documents.get(key) ?? [];
           addresses.push({ locale, url: doc.url, updatedAt: doc.updatedAt });
@@ -101,7 +115,7 @@ export const seo = definePlugin((options: SeoOptions): SeoPlugin => {
   /**
    * The SEO values of one document written out for the front's `<head>`: its title and
    * description as the document holds them, its share image as an absolute address, robots, the
-   * canonical address and the same document in each language.
+   * canonical address and the same document in each language it is written in.
    */
   const head = async (
     doc: Record<string, any>,
@@ -127,19 +141,29 @@ export const seo = definePlugin((options: SeoOptions): SeoPlugin => {
         .findById({ id: image.documentId as string })) as Media;
     }
 
-    // The same document in each language: the request's own is `doc`, the others are read in their
-    // newest version, a draft included, when someone is signed in, else in their published one
-    const locales = localesOf(event).filter((code): code is string => !!code);
+    // The same document in each language it is written in: the request's own is `doc`, the others
+    // are read in their newest version, a draft included, when someone is signed in, else in
+    // their published one
+    const configured = localesOf(event).filter((code): code is string => !!code);
     const translations: { hreflang: string; href: string | undefined }[] = [];
-    if (locales.length > 1) {
-      for (const code of locales) {
-        const translated =
-          code === event.locals.locale
-            ? doc
-            : await rime
-                .collection(slug as CollectionSlug)
-                .findById({ id: doc.id as string, locale: code, select: ['url'], latest: !!user });
-        translations.push({ hreflang: code, href: translated?.url as string | undefined });
+    if (configured.length > 1) {
+      const readIn = (locale: string | undefined, select: string[]) =>
+        rime
+          .collection(slug as CollectionSlug)
+          .findById({ id: doc.id as string, locale, select, latest: !!user }) as Promise<
+          Record<string, unknown> | undefined
+        >;
+
+      // rime leaves `_translations` out of a document read with a `select` that does not name it
+      const written =
+        writtenIn(doc) ?? writtenIn(await readIn(event.locals.locale, ['_translations']));
+      const locales = written ? configured.filter((code) => written.includes(code)) : configured;
+
+      if (locales.length > 1) {
+        for (const code of locales) {
+          const translated = code === event.locals.locale ? doc : await readIn(code, ['url']);
+          translations.push({ hreflang: code, href: translated?.url as string | undefined });
+        }
       }
     }
 

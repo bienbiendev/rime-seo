@@ -104,12 +104,7 @@ test.describe('the head of a page', () => {
       'href',
       posts.first.fr
     );
-    // Written in French only, yet listed in English: rime gives every document an address in
-    // every language, written or not. A known limit of rime, expected here as it is today.
-    expect(await alternatesOf(page)).toEqual({
-      fr: posts.first.fr,
-      en: posts.first.en,
-      'x-default': posts.first.fr
-    });
+    // Written in French only: the English address rime gives it is not named
+    expect(await alternatesOf(page)).toEqual({});
   });
 });

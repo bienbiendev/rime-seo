@@ -105,6 +105,9 @@ const selected = (doc: Doc): Doc =>
 /** The `pages` collection: `p1` in each language. */
 const pages = (locale: string | undefined) => [page('p1', locale)];
 
+/** What rime adds to a document of a localized config: the languages it is written in. */
+const written = (...locales: string[]) => ({ _translations: locales });
+
 /** A media document as a read gives it: `sizes` keyed as rime keys them. */
 const media = {
   id: 'm1',
@@ -173,7 +176,47 @@ describe('/sitemap.xml', () => {
       { collections: ['pages'] },
       { locales: ['fr'], user: { id: 'u1' }, collections: { pages } }
     );
-    expect(calls[0].args).toEqual({ locale: 'fr', select: ['url', 'updatedAt', 'seo.noindex'] });
+    expect(calls[0].args).toEqual({
+      locale: 'fr',
+      select: ['url', 'updatedAt', 'seo.noindex', '_translations']
+    });
+  });
+
+  test('leaves a document out of a language it is not written in', async () => {
+    const { xml } = await sitemapOf(
+      { collections: ['pages'] },
+      {
+        locales: ['fr', 'en'],
+        collections: {
+          pages: (locale) => [
+            page('both', locale, written('fr', 'en')),
+            page('french', locale, written('fr')),
+            page('english', locale, written('en'))
+          ]
+        }
+      }
+    );
+
+    expect(locs(xml)).toEqual([
+      `${SITE}/fr/both`,
+      `${SITE}/en/both`,
+      `${SITE}/fr/french`,
+      `${SITE}/en/english`
+    ]);
+    // Only the document in two languages has alternates: fr, en and x-default, on each address
+    expect(hreflangs(xml)).toEqual(['fr', 'en', 'x-default', 'fr', 'en', 'x-default']);
+  });
+
+  test('a language left out of `locales` stays out, written or not', async () => {
+    const { xml } = await sitemapOf(
+      { collections: ['pages'], locales: ['fr'] },
+      {
+        locales: ['fr', 'en'],
+        collections: { pages: (locale) => [page('p1', locale, written('fr', 'en'))] }
+      }
+    );
+    expect(locs(xml)).toEqual([`${SITE}/fr/p1`]);
+    expect(xml).not.toContain('xhtml:link');
   });
 
   test('leaves out a `noindex` document and a document without an address', async () => {
@@ -220,7 +263,7 @@ describe('head()', () => {
     const { head, calls } = await headOf(
       { collections: ['pages'], locales: ['fr', 'en'] },
       { locales: ['fr', 'en', 'de'], locale: 'fr', collections: { pages } },
-      page('p1', 'fr')
+      page('p1', 'fr', written('fr', 'en', 'de'))
     );
 
     expect(head.locale).toBe('fr');
@@ -232,6 +275,68 @@ describe('head()', () => {
     // The request's own language is the document given: only English is read
     const reads = calls.filter((call) => call.operation === 'findById');
     expect(reads.map((call) => [call.slug, call.args.locale])).toEqual([['pages', 'en']]);
+  });
+
+  test('names only the languages the document is written in', async () => {
+    const { head, calls } = await headOf(
+      { collections: ['pages'] },
+      { locales: ['fr', 'en', 'de'], locale: 'fr', collections: { pages } },
+      page('p1', 'fr', written('fr', 'de'))
+    );
+
+    expect(head.alternates).toEqual([
+      { hreflang: 'fr', href: `${SITE}/fr/p1` },
+      { hreflang: 'de', href: `${SITE}/de/p1` },
+      { hreflang: 'x-default', href: `${SITE}/fr/p1` }
+    ]);
+    expect(calls.map((call) => call.args.locale)).toEqual(['de']);
+  });
+
+  test('a document written in one language has no alternates, and nothing is read', async () => {
+    const { head, calls } = await headOf(
+      { collections: ['pages'] },
+      { locales: ['fr', 'en'], locale: 'fr', collections: { pages } },
+      page('p1', 'fr', written('fr'))
+    );
+    expect(head.alternates).toEqual([]);
+    expect(calls).toEqual([]);
+  });
+
+  test('a page shown in a language its document is not written in names the ones it is', async () => {
+    const { head } = await headOf(
+      { collections: ['pages'] },
+      { locales: ['fr', 'en', 'de'], locale: 'de', collections: { pages } },
+      page('p1', 'de', written('fr', 'en'))
+    );
+    expect(head.alternates.map((alternate) => alternate.hreflang)).toEqual([
+      'fr',
+      'en',
+      'x-default'
+    ]);
+  });
+
+  test('a document read without `_translations` has them read, in the request’s language', async () => {
+    const { head, calls } = await headOf(
+      { collections: ['pages'] },
+      {
+        locales: ['fr', 'en', 'de'],
+        locale: 'fr',
+        user: { id: 'u1' },
+        collections: { pages: (locale) => [page('p1', locale, written('fr', 'en'))] }
+      },
+      selected(page('p1', 'fr')),
+      'pages'
+    );
+
+    expect(calls.map((call) => call.args)).toEqual([
+      { id: 'p1', locale: 'fr', select: ['_translations'], latest: true },
+      { id: 'p1', locale: 'en', select: ['url'], latest: true }
+    ]);
+    expect(head.alternates.map((alternate) => alternate.hreflang)).toEqual([
+      'fr',
+      'en',
+      'x-default'
+    ]);
   });
 
   test('without localization: no alternates, and no other language read', async () => {
@@ -252,7 +357,7 @@ describe('head()', () => {
       const { calls } = await headOf(
         { collections: ['pages'] },
         { ...setup, user },
-        page('p1', 'fr')
+        page('p1', 'fr', written('fr', 'en'))
       );
       return calls.find((call) => call.operation === 'findById')?.args;
     };
@@ -337,7 +442,7 @@ describe('head()', () => {
     const { head, calls } = await headOf(
       { collections: ['pages'] },
       { locales: ['fr', 'en'], collections: { pages } },
-      selected(page('p1', 'fr')),
+      selected(page('p1', 'fr', written('fr', 'en'))),
       'pages'
     );
 

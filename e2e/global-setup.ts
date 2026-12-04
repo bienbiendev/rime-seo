@@ -14,8 +14,8 @@ import type { Seed } from './seed.ts';
  *   own, "Partagée" with its own share image, "Cachée" with `noindex`, "Brouillon" never published,
  *   "Par défaut" with a summary and no SEO value typed.
  * - `posts` (plain fields): "Premier billet", written in French only. rime still gives it an
- *   English address, as it gives every document an address in every language, written or not, so
- *   the tests expect that address among its alternates and in the sitemap. A known limit of rime.
+ *   English address, as it gives every document an address in every language, written or not:
+ *   the tests expect the sitemap and the alternates to leave that address out.
  *   "Billet par défaut" has a body and no SEO value typed.
  * - the SEO settings: the default share image.
  */
@@ -86,7 +86,7 @@ export default async function globalSetup() {
     title: 'Billet par défaut',
     body: 'Le corps du billet sert de description.'
   });
-  // Never written in English, yet rime gave it an English address
+  // Never written in English: the address rime gives it there, which the sitemap leaves out
   const postEn = await ok<{ docs: { url: string }[] }>(
     api.get(`/api/posts?locale=en&select=url&where[id][equals]=${post.id}`),
     'GET the English post'

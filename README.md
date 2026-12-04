@@ -9,7 +9,7 @@ sitemap, a `robots.txt`, and a ready-made `<head>`.
 pnpm add @rimecms/seo
 ```
 
-Its peer dependencies (`rimecms` 1.6.4 or later, `svelte`, `@sveltejs/kit`, `@lucide/svelte`) are
+Its peer dependencies (`rimecms` 1.8.0 or later, `svelte`, `@sveltejs/kit`, `@lucide/svelte`) are
 already in a rime app.
 
 ## Setup
@@ -138,31 +138,34 @@ export const load = async (event: ServerLoadEvent) => {
 
 What `head(doc)` returns:
 
-| Field         | Value                                                        |
-| ------------- | ------------------------------------------------------------ |
-| `title`       | `seo.title`.                                                 |
-| `description` | `seo.description`.                                           |
-| `image`       | `seo.image`, as an absolute URL, in the size of `imageSize`. |
-| `url`         | The document's URL, used as the canonical.                   |
-| `robots`      | `noindex, nofollow` when `seo.noindex` is on.                |
-| `alternates`  | The document's URL in each language, plus `x-default`.       |
-| `locale`      | The language of the request.                                 |
+| Field         | Value                                                                   |
+| ------------- | ----------------------------------------------------------------------- |
+| `title`       | `seo.title`.                                                            |
+| `description` | `seo.description`.                                                      |
+| `image`       | `seo.image`, as an absolute URL, in the size of `imageSize`.            |
+| `url`         | The document's URL, used as the canonical.                              |
+| `robots`      | `noindex, nofollow` when `seo.noindex` is on.                           |
+| `alternates`  | The document's URL in each language it is written in, plus `x-default`. |
+| `locale`      | The language of the request.                                            |
 
 `<SeoHead>` renders `<title>` (followed by ` — siteName`), the description, robots, canonical,
 `hreflang` and Open Graph tags, and `twitter:card` when there is an image.
 
-Two things to know:
+Three things to know:
 
 - Image URLs are made absolute with the config's `siteUrl`, or the request's origin without one.
 - Give `head()` the document as you read it. A document read with `select` holds only what you
-  selected, and `head()` reads its `seo` values and its `url`. It also does not say which
-  collection it is from. Pass it: `rime.seo.head(doc, 'pages')`.
+  selected, and `head()` reads its `seo` values, its `url` and its `_translations`. It also does
+  not say which collection it is from. Pass it: `rime.seo.head(doc, 'pages')`.
+- rime gives a document a URL in every language, written or not. The alternates name only the
+  languages of `doc._translations`: the ones the document has been saved in. A document read
+  without `_translations` costs `head()` one more read to get them.
 
 ## Sitemap and robots.txt
 
 - `/sitemap.xml` lists the published documents of the listed collections. Drafts and `noindex`
-  documents are left out. Each language of a document has its own `<url>`, with its `hreflang`
-  alternates.
+  documents are left out. Each language a document is written in (`doc._translations`) has its
+  own `<url>`, with its `hreflang` alternates. A language it was never saved in is left out.
 - `/robots.txt` is the text of the SEO settings (`User-agent: *` / `Allow: /` by default),
   followed by a `Sitemap:` line for the current host.
 - If your site has a `static/robots.txt`, delete it: it would be served instead.
