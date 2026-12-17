@@ -1,6 +1,6 @@
 {
   "name": "@rimecms/seo",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "SEO for rime: per-document SEO fields with a search result preview, a settings area, sitemap.xml, robots.txt and the front's <head>.",
   "license": "MIT",
   "type": "module",
