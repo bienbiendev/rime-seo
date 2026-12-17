@@ -1,26 +1,30 @@
 import { getRequestEvent } from '$app/server';
 import type { RequestEvent } from '@sveltejs/kit';
+import type { Handle } from '@sveltejs/kit/hooks';
 import { definePlugin } from 'rimecms';
-import type { AreaSlug, CollectionSlug, Plugin } from 'rimecms/types';
+import type { CollectionSlug, Plugin } from 'rimecms/types';
 import { collectionsOf } from './defaults.js';
 import { withSeoDefaults } from './defaults.server.js';
-import { configureSeo, MEDIA_DEFAULT, ROBOTS_DEFAULT, SEO } from './fields.js';
+import { configureSeo, MEDIA_DEFAULT, ROBOTS_DEFAULT } from './fields.js';
 import {
   alternatesOf,
   buildHead,
   firstMedia,
   isReference,
   mediaSrc,
+  NOINDEX,
   type Media,
   type SeoFields
 } from './head.server.js';
+import { settingsOf } from './settings.server.js';
 import { renderSitemap, type Address } from './sitemap.server.js';
 import type { SeoActions, SeoHeadData, SeoOptions } from './types.js';
 
 /**
  * The server half of the SEO plugin: the fields of each tracked collection and the settings area
  * (fields.ts), the defaults a read gives their empty values (defaults.server.ts), `/sitemap.xml`,
- * `/robots.txt`, and the `head` action for the front's `<head>`.
+ * `/robots.txt`, the `head` action for the front's `<head>`, and the handler that hides the whole
+ * site when the settings ask.
  */
 
 /**
@@ -56,20 +60,22 @@ export const seo = definePlugin((options: SeoOptions): SeoPlugin => {
     return configured.filter((code) => !options.locales || options.locales.includes(code));
   };
 
-  const settings = (event: RequestEvent) =>
-    event.locals.rime
-      .area(SEO as AreaSlug)
-      .system()
-      .find({ depth: 0 }) as Promise<{ robots?: string }>;
-
   // ---------------------------------------------------------------- /sitemap.xml
 
   /**
-   * The published documents of the tracked collections, `noindex` ones left out. One `<url>` per
-   * document and per language it is written in, each naming the document in every one of them,
-   * its own included, as its alternates.
+   * The published documents of the tracked collections, `noindex` ones left out, none at all when
+   * the settings hide the site. One `<url>` per document and per language it is written in, each
+   * naming the document in every one of them, its own included, as its alternates.
    */
   const getSitemap = async (event: RequestEvent) => {
+    const { noindex } = await settingsOf(event);
+    const documents = noindex ? [] : await listed(event);
+    const xml = renderSitemap(documents, event.locals.rime.config.getDefaultLocale());
+    return new Response(xml, { headers: { 'content-type': 'application/xml; charset=utf-8' } });
+  };
+
+  /** The addresses of each published document of the tracked collections, `noindex` ones left out. */
+  const listed = async (event: RequestEvent) => {
     const { rime } = event.locals;
     const locales = localesOf(event);
 
@@ -97,15 +103,14 @@ export const seo = definePlugin((options: SeoOptions): SeoPlugin => {
       }
     }
 
-    const xml = renderSitemap([...documents.values()], rime.config.getDefaultLocale());
-    return new Response(xml, { headers: { 'content-type': 'application/xml; charset=utf-8' } });
+    return [...documents.values()];
   };
 
   // ---------------------------------------------------------------- /robots.txt
 
   /** The robots.txt of the settings, then the sitemap of this host: a robots.txt speaks for its own host only. */
   const getRobots = async (event: RequestEvent) => {
-    const { robots } = await settings(event);
+    const { robots } = await settingsOf(event);
     const body = `${(robots || ROBOTS_DEFAULT).trim()}\n\nSitemap: ${event.url.origin}/sitemap.xml\n`;
     return new Response(body, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
   };
@@ -175,6 +180,22 @@ export const seo = definePlugin((options: SeoOptions): SeoPlugin => {
     });
   };
 
+  // ---------------------------------------------------------------- the site hidden
+
+  /**
+   * With the site hidden in the settings, every response asks search engines to stay out, whatever
+   * its page's `<head>` says, a page no tracked document makes included. The panel has its own
+   * header, and the API is no page: their requests do not read the settings.
+   *
+   * rime serves the uploads before the plugins' handlers: a file gets no header.
+   */
+  const handler: Handle = async ({ event, resolve }) => {
+    const response = await resolve(event);
+    if (event.params.panel !== undefined || event.locals.rime.routes.isAPI) return response;
+    if ((await settingsOf(event)).noindex) response.headers.set('x-robots-tag', NOINDEX);
+    return response;
+  };
+
   return {
     name: 'seo',
     configure: (config) => withSeoDefaults(configureSeo(config, options), options),
@@ -182,6 +203,7 @@ export const seo = definePlugin((options: SeoOptions): SeoPlugin => {
       '/sitemap.xml': { GET: getSitemap },
       '/robots.txt': { GET: getRobots }
     },
-    actions: { head }
+    actions: { head },
+    handler
   };
 });

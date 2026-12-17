@@ -63,7 +63,10 @@ const documentFields = (media: string, labels: SeoLabels, defaults: SeoDefaults)
     serpPreview(labels.serp, defaults)
   ].map((field) => field.live(false));
 
-/** The site-wide settings: the share image by default and the robots.txt. */
+/**
+ * The site-wide settings: the share image by default, the robots.txt, and the switch that hides
+ * the whole site from search engines.
+ */
 export const settingsArea = (media: string, labels: SeoLabels, panelGroup?: string) =>
   Area.create(SEO, {
     label: labels.settings.label,
@@ -80,7 +83,8 @@ export const settingsArea = (media: string, labels: SeoLabels, panelGroup?: stri
       textarea('robots')
         .label(labels.settings.robots)
         .defaultValue(ROBOTS_DEFAULT)
-        .hint(labels.settings.robotsHint)
+        .hint(labels.settings.robotsHint),
+      toggle('noindex').label(labels.settings.noindex).hint(labels.settings.noindexHint)
     ]
   });
 

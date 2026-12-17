@@ -6,8 +6,8 @@ import type { SeoOptions } from './types.js';
 
 /**
  * The server half against a fake rime: `event.locals.rime` is a stub that hands out the documents
- * a test gives it and records each call the plugin makes. `getRequestEvent()`, where `head()`
- * reads the request from, answers the same event.
+ * a test gives it and records each read the plugin makes, of the collections and of the settings.
+ * `getRequestEvent()`, where `head()` reads the request from, answers the same event.
  */
 
 vi.mock('$app/server', () => ({ getRequestEvent: vi.fn() }));
@@ -40,12 +40,21 @@ type Setup = {
   /** A collection's documents, as a read in this language gives them. */
   collections?: Record<string, (locale: string | undefined) => Doc[]>;
   /** The SEO settings area. */
-  settings?: { robots?: string; image?: unknown };
+  settings?: { robots?: string; image?: unknown; noindex?: boolean };
+  /** The request's path, `/fr/a-propos` by default. */
+  path?: string;
+  /** A request for a panel page: its route has the `[panel]` param. */
+  panel?: boolean;
 };
 
-/** A request for `/fr/a-propos` on `ORIGIN`, its `locals.rime` the fake, and the calls it records. */
+/**
+ * A request for `/fr/a-propos` on `ORIGIN`, its `locals.rime` the fake, the reads of the
+ * collections it records, and the depths of its settings reads.
+ */
 const fakeRequest = (setup: Setup = {}) => {
   const calls: Call[] = [];
+  const settingsReads: (number | undefined)[] = [];
+  const url = new URL(`${ORIGIN}${setup.path ?? '/fr/a-propos'}`);
   const docsOf = (slug: string, locale: string | undefined) =>
     setup.collections?.[slug]?.(locale) ?? [];
 
@@ -65,22 +74,24 @@ const fakeRequest = (setup: Setup = {}) => {
         return Promise.resolve(docsOf(slug, args.locale).find((doc) => doc.id === args.id));
       }
     }),
-    area: (slug: string) => ({
+    area: () => ({
       system: () => ({
         find: (args: ReadArgs) => {
-          calls.push({ slug, operation: 'find', args });
+          settingsReads.push(args.depth);
           return Promise.resolve(setup.settings ?? {});
         }
       })
-    })
+    }),
+    routes: { isAPI: url.pathname === '/api' || url.pathname.startsWith('/api/') }
   };
 
   const event = {
-    url: new URL(`${ORIGIN}/fr/a-propos`),
+    url,
+    params: setup.panel ? { panel: 'panel' } : {},
     locals: { rime, locale: setup.locale ?? setup.locales?.[0], user: setup.user }
   };
   vi.mocked(getRequestEvent).mockReturnValue(event as never);
-  return { event: event as never, calls };
+  return { event: event as never, calls, settingsReads };
 };
 
 /** The address of a page in a language, or without one. */
@@ -132,9 +143,17 @@ const robotsOf = async (setup: Setup) => {
 };
 
 const headOf = async (options: SeoOptions, setup: Setup, doc: Doc, slug?: string) => {
-  const { calls } = fakeRequest(setup);
+  const { calls, settingsReads } = fakeRequest(setup);
   const head = await seo(options).actions.head(doc, slug);
-  return { head, calls };
+  return { head, calls, settingsReads };
+};
+
+/** The response the handler gives, `resolve` answering an HTML page; the settings reads it made. */
+const handled = async (setup: Setup) => {
+  const { event, settingsReads } = fakeRequest(setup);
+  const resolve = () => Promise.resolve(new Response('<html></html>'));
+  const response = await seo({ collections: ['pages'] }).handler!({ event, resolve });
+  return { robots: response.headers.get('x-robots-tag'), settingsReads };
 };
 
 const locs = (xml: string) => [...xml.matchAll(/<loc>(.*)<\/loc>/g)].map((match) => match[1]);
@@ -235,6 +254,53 @@ describe('/sitemap.xml', () => {
       }
     );
     expect(locs(xml)).toEqual([`${SITE}/fr/p1`]);
+  });
+});
+
+describe('the site hidden in the settings', () => {
+  test('the sitemap lists no document, and no collection is read', async () => {
+    const { xml, calls } = await sitemapOf(
+      { collections: ['pages'] },
+      { locales: ['fr', 'en'], collections: { pages }, settings: { noindex: true } }
+    );
+    expect(locs(xml)).toEqual([]);
+    expect(xml).toContain('<urlset');
+    expect(calls).toEqual([]);
+  });
+
+  test('every page asks search engines to stay out', async () => {
+    expect((await handled({ settings: { noindex: true } })).robots).toBe('noindex, nofollow');
+  });
+
+  test('the robots.txt stays as written: a crawler has to fetch a page to read its noindex', async () => {
+    const { text } = await robotsOf({ settings: { noindex: true } });
+    expect(text).toBe(`${ROBOTS_DEFAULT}\n\nSitemap: ${ORIGIN}/sitemap.xml\n`);
+  });
+
+  test('not hidden, a page gets no header', async () => {
+    const { robots, settingsReads } = await handled({ settings: { noindex: false } });
+    expect(robots).toBeNull();
+    expect(settingsReads).toEqual([0]);
+  });
+
+  test('a panel page and the API are left alone, without reading the settings', async () => {
+    const settings = { noindex: true };
+    for (const setup of [
+      { settings, panel: true },
+      { settings, path: '/api/pages' }
+    ]) {
+      expect(await handled(setup)).toEqual({ robots: null, settingsReads: [] });
+    }
+  });
+
+  test('a page whose route read the settings already does not read them again', async () => {
+    const { event, settingsReads } = fakeRequest({ settings: { noindex: true } });
+    const plugin = seo({ collections: ['pages'] });
+    const resolve = () => plugin.routes!['/robots.txt'].GET!(event);
+    const response = await plugin.handler!({ event, resolve } as never);
+
+    expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+    expect(settingsReads).toEqual([0]);
   });
 });
 
@@ -390,7 +456,7 @@ describe('head()', () => {
   });
 
   test('decides no value: a document without an image gives none, and the settings are not read', async () => {
-    const { head, calls } = await headOf(
+    const { head, calls, settingsReads } = await headOf(
       { collections: ['pages'] },
       { settings: { image: [media] } },
       page('p1', undefined)
@@ -398,6 +464,7 @@ describe('head()', () => {
     expect(head.image).toBeUndefined();
     expect(head.title).toBe('');
     expect(calls).toEqual([]);
+    expect(settingsReads).toEqual([]);
   });
 
   test('a depth-0 image reference names its own collection, whatever `media` says', async () => {

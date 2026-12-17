@@ -189,7 +189,7 @@ describe('configureSeo', () => {
     expect(result.areas[1].icon).toBe(result.icons.seo);
   });
 
-  test('the settings area: a default share image, and robots.txt with its default text', () => {
+  test('the settings area: a default share image, robots.txt with its default text, the site hidden', () => {
     const result = configureSeo(configOf(), {
       collections: ['pages'],
       group: 'site'
@@ -198,11 +198,13 @@ describe('configureSeo', () => {
 
     expect(area.slug).toBe('seo');
     expect(area.panel.group).toBe('site');
-    const [image, robots] = area.fields.filter((field: AnyField) =>
-      ['image', 'robots'].includes(field.name)
-    );
+    // rime adds its own fields after the area's
+    expect(fieldNames(area.fields).slice(0, 3)).toEqual(['image', 'robots', 'noindex']);
+    const [image, robots, noindex] = area.fields;
     expect(image.get.relationTo).toBe('medias');
     expect(robots.get.defaultValue).toBe(ROBOTS_DEFAULT);
+    expect(noindex.type).toBe('toggle');
+    expect(noindex.get.label).toBe('Hide the site from search engines');
   });
 
   test('`media` names the upload collection of every image field', () => {

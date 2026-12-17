@@ -1,8 +1,8 @@
 import type { RequestEvent } from '@sveltejs/kit';
-import type { AreaSlug } from 'rimecms/types';
 import { object } from 'rimecms/util';
 import { collectionsOf, textOf } from './defaults.js';
 import { SEO } from './fields.js';
+import { settingsOf } from './settings.server.js';
 import type { SeoDefaults, SeoOptions } from './types.js';
 
 /**
@@ -36,26 +36,12 @@ const asOwnItem = (item: Record<string, unknown>) =>
     ? { relationTo: item.relationTo, documentId: item.documentId }
     : item;
 
-const settingsImages = new WeakMap<RequestEvent, Map<number, Promise<unknown>>>();
-
 /**
  * The default share image of the settings, as a relation value: documents when the read asked
  * for a depth, refs otherwise. Read once per request, however many documents ask.
  */
-const settingsImage = (event: RequestEvent, depth: number) => {
-  const level = depth > 0 ? 1 : 0;
-  const reads = settingsImages.get(event) ?? new Map<number, Promise<unknown>>();
-  settingsImages.set(event, reads);
-  const read =
-    reads.get(level) ??
-    event.locals.rime
-      .area(SEO as AreaSlug)
-      .system()
-      .find({ depth: level })
-      .then((settings) => (settings as { image?: unknown }).image);
-  reads.set(level, read);
-  return read;
-};
+const settingsImage = (event: RequestEvent, depth: number) =>
+  settingsOf(event, depth).then((settings) => settings.image);
 
 /**
  * The `beforeRead` hook of one tracked collection: each empty SEO value takes its default.

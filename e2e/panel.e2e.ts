@@ -54,10 +54,15 @@ test.describe('the panel', () => {
     await expect(serp.locator('.serp__title')).toHaveText('Un billet renommé');
   });
 
-  test('the SEO settings area: default share image and robots.txt', async ({ page }) => {
+  test('the SEO settings area: default share image, robots.txt, the site hidden', async ({
+    page
+  }) => {
     await page.goto('/panel/seo');
 
     await expect(page.locator('[name="robots"]')).toHaveValue(ROBOTS_DEFAULT);
     await expect(page.getByText('Default share image', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText('Hide the site from search engines', { exact: true })
+    ).toBeVisible();
   });
 });

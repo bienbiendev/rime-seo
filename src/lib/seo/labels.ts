@@ -24,6 +24,8 @@ export type SeoLabels = {
     imageHint: string;
     robots: string;
     robotsHint: string;
+    noindex: string;
+    noindexHint: string;
   };
   /** The search result preview. */
   serp: SerpLabels;
@@ -54,11 +56,13 @@ const en: SeoLabels = {
   },
   settings: {
     label: 'SEO',
-    description: 'Default share image and robots.txt',
+    description: 'Default share image, robots.txt and indexing',
     image: 'Default share image',
     imageHint: 'For the pages that have none of their own.',
     robots: 'robots.txt',
-    robotsHint: 'The Sitemap line is added at the end.'
+    robotsHint: 'The Sitemap line is added at the end.',
+    noindex: 'Hide the site from search engines',
+    noindexHint: 'Every page leaves the sitemap and search results. For a site not yet live.'
   },
   serp: {
     heading: 'Search result preview',
@@ -85,11 +89,14 @@ const fr: SeoLabels = {
   },
   settings: {
     label: 'SEO',
-    description: 'Image de partage par défaut et robots.txt',
+    description: 'Image de partage par défaut, robots.txt et référencement',
     image: 'Image de partage par défaut',
     imageHint: 'Pour les pages qui n’ont pas la leur.',
     robots: 'robots.txt',
-    robotsHint: 'La ligne Sitemap est ajoutée à la fin.'
+    robotsHint: 'La ligne Sitemap est ajoutée à la fin.',
+    noindex: 'Ne pas référencer le site',
+    noindexHint:
+      'Toutes les pages sortent du sitemap et des moteurs de recherche. Pour un site pas encore en ligne.'
   },
   serp: {
     heading: 'Aperçu dans les résultats de recherche',

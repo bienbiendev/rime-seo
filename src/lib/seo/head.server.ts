@@ -6,6 +6,9 @@ import type { SeoHeadData } from './types.js';
  * They decide no value: a read already gave the document its defaults (defaults.server.ts).
  */
 
+/** What asks search engines to leave a page out of their results, and its links unfollowed. */
+export const NOINDEX = 'noindex, nofollow';
+
 /** A media document, or a reference to one. */
 export type Media = { url?: string; sizes?: unknown; documentId?: string; relationTo?: string };
 
@@ -105,7 +108,7 @@ export const buildHead = (args: {
     description: fields.description || undefined,
     image,
     url: typeof doc.url === 'string' && doc.url ? doc.url : undefined,
-    robots: fields.noindex ? 'noindex, nofollow' : undefined,
+    robots: fields.noindex ? NOINDEX : undefined,
     locale,
     alternates
   };

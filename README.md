@@ -36,7 +36,8 @@ generates the migration for the new fields. Otherwise, run `rime generate`.
   when the collection's fields start with `tabs()`, in an SEO group otherwise. The title and
   description are localized.
 - **Defaults** for the values an editor leaves empty, already on the document you read.
-- **An SEO settings area**: the default share image and the text of `robots.txt`.
+- **An SEO settings area**: the default share image, the text of `robots.txt`, and a switch that
+  hides the whole site from search engines.
 - **`/sitemap.xml` and `/robots.txt`**.
 
 ## Options
@@ -169,6 +170,19 @@ Three things to know:
 - `/robots.txt` is the text of the SEO settings (`User-agent: *` / `Allow: /` by default),
   followed by a `Sitemap:` line for the current host.
 - If your site has a `static/robots.txt`, delete it: it would be served instead.
+
+## Hide the whole site
+
+Turn on "Hide the site from search engines" in the SEO settings while the site is not live yet:
+
+- Every response outside the panel and the API carries `X-Robots-Tag: noindex, nofollow`,
+  whatever its `<head>` says. Pages that no listed collection makes, such as the home page, get it
+  too.
+- `/sitemap.xml` lists no page.
+- `robots.txt` stays as written. A crawler has to fetch a page to read its noindex, and a
+  `Disallow: /` would stop it.
+- Uploaded files get no header: rime serves them before the plugins run.
+- `doc.seo.noindex` and the `robots` of `head(doc)` still say what the document itself asks.
 
 ## Develop
 
